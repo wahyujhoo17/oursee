@@ -281,7 +281,7 @@ export default function Home({ fadeIn }: HomeProps) {
       <section className="bg-white py-16 md:py-24 min-h-[550px] md:min-h-[660px] relative overflow-hidden flex items-center">
         {/* LEFT IMAGE */}
         <Image
-          src="/malam2-fanny-kiri.webp"
+          src="/home-kiri.png"
           alt="left decoration"
           width={500}
           height={750}
@@ -301,7 +301,7 @@ export default function Home({ fadeIn }: HomeProps) {
 
         {/* RIGHT IMAGE */}
         <Image
-          src="/fanny-kupu2-kanan.webp"
+          src="/home-kanan.png"
           alt="right decoration"
           width={500}
           height={750}
@@ -391,7 +391,7 @@ export default function Home({ fadeIn }: HomeProps) {
           </div>
 
           <div className="flex justify-end">
-            <Image src="/fanny-jamet2.webp" alt="Floral illustration" width={600} height={600} className="w-[550px] md:w-[600px] md:mr-[-40px] object-contain" priority />
+            <Image src="/foto-section2.png" alt="Floral illustration" width={600} height={600} className="w-[550px] md:w-[600px] md:mr-[-40px] object-contain" priority />
           </div>
         </div>
       </section>
@@ -415,8 +415,10 @@ export default function Home({ fadeIn }: HomeProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 text-center">
             {loading ? (
-              <div className="col-span-4 text-center py-12">
-                <p className="text-gray-600">Loading products...</p>
+              <div className="col-span-full flex justify-center py-16">
+                <div className="w-32 h-32">
+                  <Lottie animationData={loadingAnimation} loop={true} />
+                </div>
               </div>
             ) : currentProducts.length === 0 ? (
               <div className="col-span-4 text-center py-12">

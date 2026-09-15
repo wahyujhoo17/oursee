@@ -43,9 +43,19 @@ export default function AllProductsPage() {
   const [modalImageLoading, setModalImageLoading] = useState(true);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [loadingImages, setLoadingImages] = useState<{ [key: string]: boolean }>({});
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [fadeIn, setFadeIn] = useState(false);
 
   useEffect(() => {
     fetchProducts();
+
+    // Splash loading sama seperti saat pertama kali membuka website
+    const timer = setTimeout(() => {
+      setInitialLoading(false);
+      setTimeout(() => setFadeIn(true), 50);
+    }, 2000);
+
+    return () => clearTimeout(timer);
   }, []);
 
   const fetchProducts = async () => {
@@ -121,8 +131,18 @@ export default function AllProductsPage() {
     };
   }, [isModalOpen]);
 
+  if (initialLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <div className="flex flex-col items-center gap-4">
+          <Lottie animationData={loadingAnimation} loop={true} />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="font-jakarta bg-white text-gray-900 min-h-screen">
+    <div className={`font-jakarta bg-white text-gray-900 min-h-screen transition-opacity duration-500 ${fadeIn ? "opacity-100" : "opacity-0"}`}>
       <Navbar />
 
       <div className="pt-24 pb-20 max-w-7xl mx-auto px-6">
@@ -138,9 +158,9 @@ export default function AllProductsPage() {
         </div>
 
         {/* Layout: Sidebar + Content */}
-        <div className="flex flex-row gap-8 items-start">
+        <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
           {/* LEFT SIDEBAR */}
-          <aside className="w-44 shrink-0 sticky top-28 space-y-6">
+          <aside className="w-full md:w-44 shrink-0 md:sticky md:top-28 space-y-6">
             {/* Search */}
             <div className="relative">
               <svg className="pointer-events-none absolute left-3.5 top-0 bottom-0 my-auto w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ color: "#162E93" }}>
@@ -299,8 +319,8 @@ export default function AllProductsPage() {
       {isModalOpen && selectedProduct && (
         <div className="fixed inset-0 bg-gray-900 bg-opacity-10 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={closeModal}>
           <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[95vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center p-6 border-b border-gray-100">
-              <h2 className="text-3xl font-serif font-bold text-gray-900">Detail Produk</h2>
+            <div className="flex justify-between items-center p-4 md:p-6 border-b border-gray-100">
+              <h2 className="text-xl md:text-3xl font-serif font-bold text-gray-900">Detail Produk</h2>
               <button onClick={closeModal} className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600 text-xl">
                 ×
               </button>
@@ -309,7 +329,7 @@ export default function AllProductsPage() {
             <div className="overflow-y-auto max-h-[calc(95vh-140px)]">
               <div className="grid lg:grid-cols-2 gap-0">
                 {/* Images */}
-                <div className="bg-gray-50 p-8">
+                <div className="bg-gray-50 p-4 md:p-8">
                   <div className="sticky top-0">
                     <div className="aspect-square overflow-hidden mb-4 relative group">
                       {modalImageLoading && (
@@ -345,7 +365,7 @@ export default function AllProductsPage() {
                       )}
                     </div>
                     {selectedProduct.images && selectedProduct.images.length > 1 && (
-                      <div className="grid grid-cols-4 gap-3">
+                      <div className="grid grid-cols-4 gap-2 md:gap-3">
                         {selectedProduct.images.map((image, index) => (
                           <div
                             key={index}
@@ -364,12 +384,12 @@ export default function AllProductsPage() {
                 </div>
 
                 {/* Details */}
-                <div className="p-8 space-y-6">
+                <div className="p-4 md:p-8 space-y-4 md:space-y-6">
                   <div>
-                    <h3 className="text-4xl font-serif font-bold text-gray-900 mb-6 leading-tight">{selectedProduct.name}</h3>
+                    <h3 className="text-2xl md:text-4xl font-serif font-bold text-gray-900 mb-4 md:mb-6 leading-tight">{selectedProduct.name}</h3>
 
                     {selectedProduct.categories && selectedProduct.categories.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mb-6">
+                      <div className="flex flex-wrap gap-2 mb-4 md:mb-6">
                         {selectedProduct.categories.map((pc) => (
                           <span key={pc.id} className="px-3 py-1 text-sm rounded-full" style={{ backgroundColor: "#e7eafd", color: "#162E93" }}>
                             {pc.category.name}
@@ -378,13 +398,13 @@ export default function AllProductsPage() {
                       </div>
                     )}
 
-                    <div className="text-3xl font-bold mb-6" style={{ color: "#162E93" }}>
+                    <div className="text-2xl md:text-3xl font-bold mb-4 md:mb-6" style={{ color: "#162E93" }}>
                       {selectedProduct.price ? `Rp ${selectedProduct.price.toLocaleString()}` : "Hubungi kami"}
                     </div>
 
                     {selectedProduct.description && (
                       <div className="space-y-4">
-                        <div className="text-gray-700 leading-relaxed text-lg whitespace-pre-line">
+                        <div className="text-gray-700 leading-relaxed text-base md:text-lg whitespace-pre-line">
                           {showFullDescription ? selectedProduct.description : selectedProduct.description.length > 150 ? selectedProduct.description.substring(0, 150) + "..." : selectedProduct.description}
                         </div>
                         {selectedProduct.description.length > 150 && !showFullDescription && (
@@ -401,12 +421,12 @@ export default function AllProductsPage() {
                     )}
                   </div>
 
-                  <div className="space-y-4 pt-6 border-t border-gray-100">
+                  <div className="space-y-3 md:space-y-4 pt-4 md:pt-6 border-t border-gray-100">
                     <a
                       href={`https://wa.me/6285732286669?text=Halo%20Oursee,%20saya%20ingin%20memesan%20${encodeURIComponent(selectedProduct.name)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full bg-green-600 hover:bg-green-700 text-white py-4 px-8 rounded-xl font-semibold text-lg transition-colors flex items-center justify-center gap-3 shadow-lg hover:shadow-xl"
+                      className="w-full bg-green-600 hover:bg-green-700 text-white py-3 md:py-4 px-6 md:px-8 rounded-xl font-semibold text-base md:text-lg transition-colors flex items-center justify-center gap-3 shadow-lg hover:shadow-xl"
                     >
                       Pesan via WhatsApp
                     </a>
