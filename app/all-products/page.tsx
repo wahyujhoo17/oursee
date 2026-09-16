@@ -62,7 +62,19 @@ export default function AllProductsPage() {
     try {
       const res = await fetch("/api/products?limit=1000");
       const data = await res.json();
-      setProducts(data.data || data);
+      const fetchedProducts: Product[] = data.data || data;
+      setProducts(fetchedProducts);
+
+      const categorySlug = new URLSearchParams(window.location.search).get("category");
+      if (categorySlug) {
+        const category = fetchedProducts
+          .flatMap((product) => product.categories.map((productCategory) => productCategory.category))
+          .find((item) => item.slug === categorySlug);
+
+        if (category) {
+          setSelectedCategory(category.id);
+        }
+      }
     } catch (error) {
       console.error("Error fetching products:", error);
     } finally {
@@ -158,9 +170,9 @@ export default function AllProductsPage() {
         </div>
 
         {/* Layout: Sidebar + Content */}
-        <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(9rem,11rem)_minmax(0,1fr)] gap-6 md:gap-8 items-start">
           {/* LEFT SIDEBAR */}
-          <aside className="w-full md:w-44 shrink-0 md:sticky md:top-28 space-y-6">
+          <aside className="w-full md:sticky md:top-28 space-y-6">
             {/* Search */}
             <div className="relative">
               <svg className="pointer-events-none absolute left-3.5 top-0 bottom-0 my-auto w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ color: "#162E93" }}>
