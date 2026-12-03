@@ -97,6 +97,7 @@ model Order {
   userId          String?
   status          String   @default("PENDING") // PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED
   totalAmount     Float
+  uniqueCode      Int      @default(0)
   notes           String?
   recipientName   String?
   recipientPhone  String?

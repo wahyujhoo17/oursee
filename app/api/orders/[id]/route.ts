@@ -38,10 +38,26 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await request.json();
+    const data: { status?: string; paymentStatus?: string } = {};
+
+    if (body.status !== undefined) {
+      data.status = body.status;
+    }
+
+    if (body.paymentStatus !== undefined) {
+      data.paymentStatus = body.paymentStatus;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { error: "No supported order fields were provided" },
+        { status: 400 },
+      );
+    }
 
     const order = await prisma.order.update({
       where: { id },
-      data: body,
+      data,
       include: {
         customer: true,
         items: true,

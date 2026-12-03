@@ -96,6 +96,13 @@ export default function CheckoutModal({ isOpen, onClose, items }: CheckoutModalP
     }
 
     try {
+      const seed = `${new Date().toISOString().slice(0, 10)}-${name}-${phone}`;
+      const hash = Array.from(seed).reduce(
+        (sum, char) => sum + char.charCodeAt(0),
+        0,
+      );
+      const uniqueCode = (hash % 999) + 1;
+
       const customerRes = await fetch("/api/customers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -135,6 +142,7 @@ export default function CheckoutModal({ isOpen, onClose, items }: CheckoutModalP
             greeting_card: additionalItems.wishCard,
             stick_card: additionalItems.stickCard,
           },
+          uniqueCode,
           paymentMethod: "TRANSFER",
         }),
       });
@@ -144,12 +152,10 @@ export default function CheckoutModal({ isOpen, onClose, items }: CheckoutModalP
       }
 
       const order = await orderRes.json();
-      const seed = `${new Date().toISOString().slice(0, 10)}-${order.orderNumber}`;
-      const hash = Array.from(seed).reduce((sum, char) => sum + char.charCodeAt(0), 0);
-      const uniqueCode = (hash % 58) + 1;
-      const uniqueCodeLabel = String(uniqueCode).padStart(3, "0");
 
-      router.push(`/payment?amount=${orderTotal}&uniqueCode=${uniqueCodeLabel}&orderRef=${encodeURIComponent(order.orderNumber)}&orderId=${order.id}&name=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone)}&status=PENDING`);
+      router.push(
+        `/payment/${encodeURIComponent(order.orderNumber.replaceAll("-", ""))}`,
+      );
       onClose();
     } catch (error) {
       console.error(error);

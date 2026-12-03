@@ -3,18 +3,19 @@
 ## Database Setup
 
 1. **Konfigurasi Database**
-   - Buka file `.env` di root project
+   - Buat atau buka file `.env.local` di root project
    - Update `DATABASE_URL` dengan kredensial PostgreSQL Anda:
 
    ```
    DATABASE_URL="postgresql://username:password@localhost:5432/oursee?schema=public"
    ```
 
-2. **Generate Prisma Client & Jalankan Migration**
+2. **Generate Prisma Client, Jalankan Migration, dan Seed**
 
    ```bash
    npx prisma generate
    npx prisma migrate dev --name init
+   npx prisma db seed
    ```
 
 3. **Jalankan Development Server**
@@ -24,7 +25,8 @@
    ```
 
 4. **Akses Admin Panel**
-   - Buka browser dan akses: `http://localhost:3000/admin`
+   - Buka browser dan akses: `http://localhost:3000/fn-admin/login`
+   - Login default: `admin@oursee.co` / `admin123`
    - Gunakan form untuk:
      - Menambah kategori produk
      - Upload produk dengan:

@@ -38,9 +38,10 @@ export default function ManualOrderPage() {
   const [greetingCard, setGreetingCard] = useState(false);
   const [stickCard, setStickCard] = useState(false);
   const [bouquetPrice, setBouquetPrice] = useState<number>(0);
+  const [uniqueCode, setUniqueCode] = useState(0);
 
   const getTotal = () => {
-    return (bouquetPrice || 0) + (greetingCard ? GREETING_CARD_PRICE : 0) + (stickCard ? STICK_CARD_PRICE : 0);
+    return (bouquetPrice || 0) + (greetingCard ? GREETING_CARD_PRICE : 0) + (stickCard ? STICK_CARD_PRICE : 0) + uniqueCode;
   };
 
   const onFinish = async (values: any) => {
@@ -84,12 +85,14 @@ export default function ManualOrderPage() {
         subtotal: bouquetPrice || 0,
       };
 
-      const totalAmount = getTotal();
-
       const payload = {
         customerId,
         items: [bouquetItem],
-        totalAmount,
+        uniqueCode,
+        addons: {
+          greeting_card: greetingCard,
+          stick_card: stickCard,
+        },
         deliveryMethod: deliveryMethod === "GOSEND" ? "DELIVERY" : "PICKUP",
         pickupDate,
         pickupTime,
@@ -167,6 +170,7 @@ export default function ManualOrderPage() {
                 if (changed.greetingCard !== undefined) setGreetingCard(changed.greetingCard);
                 if (changed.stickCard !== undefined) setStickCard(changed.stickCard);
                 if (changed.bouquetPrice !== undefined) setBouquetPrice(changed.bouquetPrice || 0);
+                if (changed.uniqueCode !== undefined) setUniqueCode(changed.uniqueCode || 0);
               }}
               autoComplete="off"
             >
@@ -265,6 +269,27 @@ export default function ManualOrderPage() {
                 </div>
               </div>
 
+              <div className="mt-4 rounded-2xl border border-[#d9e2ff] bg-white p-4">
+                <label className="block text-sm font-bold text-gray-800 mb-2">
+                  Kode Unik Pembayaran
+                </label>
+                <Form.Item
+                  name="uniqueCode"
+                  initialValue={0}
+                  className="mb-0"
+                  extra="Ditambahkan ke total untuk memudahkan verifikasi transfer."
+                >
+                  <InputNumber
+                    min={0}
+                    max={999}
+                    precision={0}
+                    placeholder="Contoh: 123"
+                    size="large"
+                    className="w-full rounded-xl"
+                  />
+                </Form.Item>
+              </div>
+
               <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-white p-4">
                 <p className="text-sm font-bold text-center mb-3" style={{ color: "#162E93" }}>
                   Ringkasan Pesanan
@@ -286,6 +311,10 @@ export default function ManualOrderPage() {
                       <span className="font-semibold">+Rp 5.000</span>
                     </div>
                   )}
+                  <div className="flex justify-between">
+                    <span>Kode Unik</span>
+                    <span className="font-semibold">+Rp {uniqueCode.toLocaleString("id-ID")}</span>
+                  </div>
                   <div className="flex justify-between border-t border-dashed border-gray-300 pt-2 text-base font-bold" style={{ color: "#162E93" }}>
                     <span>Total</span>
                     <span>Rp {getTotal().toLocaleString("id-ID")}</span>

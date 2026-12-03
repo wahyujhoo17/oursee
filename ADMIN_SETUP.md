@@ -33,11 +33,12 @@
    UPLOADTHING_TOKEN="your_uploadthing_token_here"
    ```
 
-### 2. Generate Prisma Client & Run Migration
+### 2. Generate Prisma Client, Run Migration, and Seed
 
 ```bash
 npx prisma generate
 npx prisma migrate dev --name init
+npx prisma db seed
 ```
 
 ### 3. Start Development Server
@@ -48,7 +49,8 @@ npm run dev
 
 ### 4. Access Admin Panel
 
-- URL: `http://localhost:3000/admin`
+- URL: `http://localhost:3000/fn-admin/login`
+- Login default: `admin@oursee.co` / `admin123`
 
 ## 🎨 Features
 

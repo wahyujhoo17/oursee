@@ -2,9 +2,24 @@
 
 import Image from "next/image";
 import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  X,
+  ShoppingBag,
+  MessageCircle,
+  Share2,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Minus,
+  Sparkles,
+  Heart,
+} from "lucide-react";
 import Navbar from "@/components/Navbar";
+import CartDrawer, { CartItem } from "@/components/CartDrawer";
 import Lottie from "lottie-react";
 import loadingAnimation from "@/public/assets/loading.json";
+import { toast } from "sonner";
 
 interface ProductImage {
   id: string;
@@ -40,14 +55,55 @@ export default function AllProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [modalImageLoading, setModalImageLoading] = useState(true);
+  const [modalQty, setModalQty] = useState(1);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [loadingImages, setLoadingImages] = useState<{ [key: string]: boolean }>({});
   const [initialLoading, setInitialLoading] = useState(true);
   const [fadeIn, setFadeIn] = useState(false);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [isCartLoaded, setIsCartLoaded] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   useEffect(() => {
-    fetchProducts();
+    let active = true;
+
+    const init = async () => {
+      try {
+        const savedCart = localStorage.getItem("oursee_cart");
+        if (savedCart && active) {
+          setCartItems(JSON.parse(savedCart));
+        }
+      } catch (error) {
+        console.error("Error loading cart from localStorage:", error);
+      } finally {
+        if (active) setIsCartLoaded(true);
+      }
+
+      try {
+        const res = await fetch("/api/products?limit=1000");
+        const data = await res.json();
+        const fetchedProducts: Product[] = data.data || data;
+        if (!active) return;
+        setProducts(fetchedProducts);
+
+        const categorySlug = new URLSearchParams(window.location.search).get("category");
+        if (categorySlug) {
+          const category = fetchedProducts
+            .flatMap((product) => product.categories.map((productCategory) => productCategory.category))
+            .find((item) => item.slug === categorySlug);
+
+          if (category) {
+            setSelectedCategory(category.id);
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching products:", error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    init();
 
     // Splash loading sama seperti saat pertama kali membuka website
     const timer = setTimeout(() => {
@@ -55,32 +111,21 @@ export default function AllProductsPage() {
       setTimeout(() => setFadeIn(true), 50);
     }, 2000);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
-  const fetchProducts = async () => {
-    try {
-      const res = await fetch("/api/products?limit=1000");
-      const data = await res.json();
-      const fetchedProducts: Product[] = data.data || data;
-      setProducts(fetchedProducts);
-
-      const categorySlug = new URLSearchParams(window.location.search).get("category");
-      if (categorySlug) {
-        const category = fetchedProducts
-          .flatMap((product) => product.categories.map((productCategory) => productCategory.category))
-          .find((item) => item.slug === categorySlug);
-
-        if (category) {
-          setSelectedCategory(category.id);
-        }
+  useEffect(() => {
+    if (isCartLoaded) {
+      try {
+        localStorage.setItem("oursee_cart", JSON.stringify(cartItems));
+      } catch (error) {
+        console.error("Error saving cart to localStorage:", error);
       }
-    } catch (error) {
-      console.error("Error fetching products:", error);
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [cartItems, isCartLoaded]);
 
   // Collect unique categories
   const allCategories = Array.from(new Map(products.flatMap((p) => p.categories.map((pc) => pc.category)).map((c) => [c.id, c])).values());
@@ -91,33 +136,91 @@ export default function AllProductsPage() {
     return matchSearch && matchCategory;
   });
 
+  const addToCart = (e: React.MouseEvent, product: Product, quantity: number = 1) => {
+    e.stopPropagation();
+    const mainImage = product.images.find((img) => img.isMain) || product.images[0];
+    setCartItems((prev) => {
+      const existing = prev.find((i) => i.id === product.id);
+      if (existing) {
+        return prev.map((i) => (i.id === product.id ? { ...i, quantity: i.quantity + quantity } : i));
+      }
+      return [
+        ...prev,
+        {
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          imageUrl: mainImage?.imageUrl ?? "",
+          quantity,
+        },
+      ];
+    });
+    toast.success(`${product.name}${quantity > 1 ? ` (×${quantity})` : ""} ditambahkan ke keranjang`, {
+      action: {
+        label: "Lihat Keranjang",
+        onClick: () => {
+          setIsModalOpen(false);
+          setIsCartOpen(true);
+        },
+      },
+    });
+  };
+
+  const handleShare = async (product: Product) => {
+    const shareData = {
+      title: product.name,
+      text: `${product.name}${product.price ? ` - Rp ${product.price.toLocaleString("id-ID")}` : ""}\nLihat koleksi kami di Oursee.co`,
+      url: window.location.href,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch {
+        // user cancelled
+      }
+    } else {
+      try {
+        await navigator.clipboard.writeText(`${shareData.title}\n${shareData.text}\n${shareData.url}`);
+        toast.success("Link produk disalin ke clipboard!");
+      } catch {
+        toast.error("Gagal menyalin link produk.");
+      }
+    }
+  };
+
+  const removeFromCart = (id: string) => {
+    setCartItems((prev) => prev.filter((i) => i.id !== id));
+  };
+
+  const updateCartQty = (id: string, qty: number) => {
+    setCartItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity: qty } : i)));
+  };
+
   const openModal = (product: Product) => {
     setSelectedProduct(product);
-    setIsModalOpen(true);
-    setModalImageLoading(true);
-    setCurrentImageIndex(0);
+    const mainIdx = product.images.findIndex((img) => img.isMain);
+    setCurrentImageIndex(mainIdx >= 0 ? mainIdx : 0);
+    setModalQty(1);
     setShowFullDescription(false);
+    setIsModalOpen(true);
   };
 
   const closeModal = () => {
     setIsModalOpen(false);
-    setSelectedProduct(null);
     setShowFullDescription(false);
-    setModalImageLoading(true);
     setCurrentImageIndex(0);
+    setModalQty(1);
   };
 
   const nextImage = () => {
     if (selectedProduct && currentImageIndex < selectedProduct.images.length - 1) {
-      setCurrentImageIndex(currentImageIndex + 1);
-      setModalImageLoading(true);
+      setCurrentImageIndex((prev) => prev + 1);
     }
   };
 
   const prevImage = () => {
     if (currentImageIndex > 0) {
-      setCurrentImageIndex(currentImageIndex - 1);
-      setModalImageLoading(true);
+      setCurrentImageIndex((prev) => prev - 1);
     }
   };
 
@@ -130,18 +233,30 @@ export default function AllProductsPage() {
   };
 
   useEffect(() => {
+    if (!isModalOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isModalOpen) closeModal();
+      if (e.key === "Escape") {
+        setIsModalOpen(false);
+        setShowFullDescription(false);
+        setCurrentImageIndex(0);
+        setModalQty(1);
+      } else if (e.key === "ArrowRight") {
+        const maxIdx = (selectedProduct?.images.length ?? 1) - 1;
+        setCurrentImageIndex((prev) => (prev < maxIdx ? prev + 1 : prev));
+      } else if (e.key === "ArrowLeft") {
+        setCurrentImageIndex((prev) => (prev > 0 ? prev - 1 : prev));
+      }
     };
-    if (isModalOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "hidden";
-    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
+
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "unset";
     };
-  }, [isModalOpen]);
+  }, [isModalOpen, selectedProduct]);
 
   if (initialLoading) {
     return (
@@ -155,7 +270,7 @@ export default function AllProductsPage() {
 
   return (
     <div className={`font-jakarta bg-white text-gray-900 min-h-screen transition-opacity duration-500 ${fadeIn ? "opacity-100" : "opacity-0"}`}>
-      <Navbar />
+      <Navbar cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)} onCartOpen={() => setIsCartOpen(true)} />
 
       <div className="pt-24 pb-20 max-w-7xl mx-auto px-6">
         {/* Header */}
@@ -308,16 +423,13 @@ export default function AllProductsPage() {
                         {item.price ? `Rp ${item.price.toLocaleString()}` : "Hubungi kami"}
                       </p>
 
-                      <a
-                        href={`https://wa.me/6285732286669?text=Halo%20Oursee,%20saya%20ingin%20memesan%20${encodeURIComponent(item.name)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-3 inline-block w-full text-center px-4 py-2 border rounded-full text-xs font-medium hover:text-white transition"
-                        style={{ borderColor: "#162E93", color: "#162E93" }}
-                        onClick={(e) => e.stopPropagation()}
+                      <button
+                        type="button"
+                        onClick={(e) => addToCart(e, item)}
+                        className="mt-3 inline-block w-full text-center px-4 py-2 border border-[#162E93] text-[#162E93] hover:bg-[#162E93] hover:text-white rounded-full text-xs font-medium transition cursor-pointer"
                       >
-                        Pesan Sekarang
-                      </a>
+                        Masukkan ke Keranjang
+                      </button>
                     </div>
                   );
                 })}
@@ -327,131 +439,249 @@ export default function AllProductsPage() {
         </div>
       </div>
 
-      {/* Modal */}
-      {isModalOpen && selectedProduct && (
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-10 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={closeModal}>
-          <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[95vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center p-4 md:p-6 border-b border-gray-100">
-              <h2 className="text-xl md:text-3xl font-serif font-bold text-gray-900">Detail Produk</h2>
-              <button onClick={closeModal} className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600 text-xl">
-                ×
-              </button>
-            </div>
+      {/* Cart Drawer */}
+      <CartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} items={cartItems} onRemove={removeFromCart} onUpdateQty={updateCartQty} />
 
-            <div className="overflow-y-auto max-h-[calc(95vh-140px)]">
-              <div className="grid lg:grid-cols-2 gap-0">
-                {/* Images */}
-                <div className="bg-gray-50 p-4 md:p-8">
-                  <div className="sticky top-0">
-                    <div className="aspect-square overflow-hidden mb-4 relative group">
-                      {modalImageLoading && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-gray-50 z-10">
-                          <div className="w-32 h-32">
-                            <Lottie animationData={loadingAnimation} loop={true} />
-                          </div>
+      {/* Modal Detail Produk */}
+      <AnimatePresence>
+        {isModalOpen && selectedProduct && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-3 sm:p-5"
+            onClick={closeModal}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ type: "spring", damping: 26, stiffness: 320 }}
+              className="relative bg-white rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden border border-[#e7eafd] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Floating Top-Right Controls */}
+              <div className="absolute top-4 right-4 z-30 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleShare(selectedProduct)}
+                  className="w-9 h-9 rounded-full bg-white/90 backdrop-blur-xs border border-gray-200/80 shadow-xs flex items-center justify-center text-gray-600 hover:text-[#162E93] hover:border-[#162E93]/40 transition-all cursor-pointer"
+                  aria-label="Bagikan produk"
+                  title="Bagikan produk"
+                >
+                  <Share2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="w-9 h-9 rounded-full bg-white/90 backdrop-blur-xs border border-gray-200/80 shadow-xs flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 transition-all cursor-pointer"
+                  aria-label="Tutup detail produk"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto flex-1">
+                <div className="grid md:grid-cols-12 min-h-full">
+                  {/* Left: Product Gallery */}
+                  <div className="md:col-span-6 bg-gradient-to-br from-[#f5f7ff] to-[#eef1fe] p-5 sm:p-7 flex flex-col justify-between">
+                    <div className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-[#e2e6fb] shadow-xs group">
+                      {selectedProduct.images && selectedProduct.images.length > 0 ? (
+                        <Image
+                          src={selectedProduct.images[currentImageIndex]?.imageUrl || selectedProduct.images[0].imageUrl}
+                          alt={selectedProduct.name}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 460px"
+                          className="object-contain p-4 transition-transform duration-500 group-hover:scale-[1.03]"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center text-gray-300">
+                          <ShoppingBag className="w-12 h-12 mb-2" />
+                          <span className="text-xs">Foto tidak tersedia</span>
                         </div>
                       )}
-                      {selectedProduct.images && selectedProduct.images.length > 0 && (
-                        <Image src={selectedProduct.images[currentImageIndex].imageUrl} alt={selectedProduct.name} width={600} height={600} className="w-full h-full object-contain" onLoad={() => setModalImageLoading(false)} />
-                      )}
+
                       {selectedProduct.images && selectedProduct.images.length > 1 && (
                         <>
                           <button
+                            type="button"
                             onClick={prevImage}
                             disabled={currentImageIndex === 0}
-                            className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-white bg-opacity-90 rounded-full shadow-lg flex items-center justify-center text-gray-800 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-30 disabled:cursor-not-allowed z-20"
+                            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/95 rounded-full shadow-md flex items-center justify-center text-gray-800 hover:bg-[#162E93] hover:text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            aria-label="Foto sebelumnya"
                           >
-                            ‹
+                            <ChevronLeft className="w-5 h-5" />
                           </button>
                           <button
+                            type="button"
                             onClick={nextImage}
                             disabled={currentImageIndex === selectedProduct.images.length - 1}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-white bg-opacity-90 rounded-full shadow-lg flex items-center justify-center text-gray-800 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-30 disabled:cursor-not-allowed z-20"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/95 rounded-full shadow-md flex items-center justify-center text-gray-800 hover:bg-[#162E93] hover:text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            aria-label="Foto berikutnya"
                           >
-                            ›
+                            <ChevronRight className="w-5 h-5" />
                           </button>
-                          <div className="absolute bottom-3 right-3 bg-black bg-opacity-60 text-white px-3 py-1 rounded-full text-sm z-20">
+                          <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-xs text-white px-2.5 py-1 rounded-full text-xs font-medium">
                             {currentImageIndex + 1} / {selectedProduct.images.length}
                           </div>
                         </>
                       )}
                     </div>
+
+                    {/* Thumbnails */}
                     {selectedProduct.images && selectedProduct.images.length > 1 && (
-                      <div className="grid grid-cols-4 gap-2 md:gap-3">
+                      <div className="grid grid-cols-5 gap-2 mt-4">
                         {selectedProduct.images.map((image, index) => (
-                          <div
-                            key={index}
-                            onClick={() => {
-                              setCurrentImageIndex(index);
-                              setModalImageLoading(true);
-                            }}
-                            className={`aspect-square overflow-hidden transition-all cursor-pointer ${currentImageIndex === index ? "ring-4 ring-blue-500 opacity-100" : "opacity-60 hover:opacity-100"}`}
+                          <button
+                            type="button"
+                            key={image.id || index}
+                            onClick={() => setCurrentImageIndex(index)}
+                            className={`relative aspect-square rounded-xl overflow-hidden bg-white border-2 transition-all cursor-pointer ${
+                              currentImageIndex === index
+                                ? "border-[#162E93] ring-2 ring-[#162E93]/20 opacity-100 scale-[1.02]"
+                                : "border-transparent opacity-60 hover:opacity-100"
+                            }`}
                           >
-                            <Image src={image.imageUrl} alt={`View ${index + 1}`} width={120} height={120} className="w-full h-full object-cover" />
-                          </div>
+                            <Image src={image.imageUrl} alt={`Tampilan ${index + 1}`} fill sizes="80px" className="object-cover" />
+                          </button>
                         ))}
                       </div>
                     )}
                   </div>
-                </div>
 
-                {/* Details */}
-                <div className="p-4 md:p-8 space-y-4 md:space-y-6">
-                  <div>
-                    <h3 className="text-2xl md:text-4xl font-serif font-bold text-gray-900 mb-4 md:mb-6 leading-tight">{selectedProduct.name}</h3>
-
-                    {selectedProduct.categories && selectedProduct.categories.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mb-4 md:mb-6">
+                  {/* Right: Product Info */}
+                  <div className="md:col-span-6 p-6 sm:p-8 flex flex-col justify-between gap-6">
+                    <div className="space-y-5 pr-12 md:pr-0">
+                      {/* Code & Categories */}
+                      <div className="flex flex-wrap items-center gap-1.5 md:pr-20">
+                        {selectedProduct.productCode && (
+                          <span className="px-2.5 py-1 text-[11px] font-semibold tracking-wide uppercase rounded-full bg-gray-100 text-gray-600">
+                            {selectedProduct.productCode}
+                          </span>
+                        )}
                         {selectedProduct.categories.map((pc) => (
-                          <span key={pc.id} className="px-3 py-1 text-sm rounded-full" style={{ backgroundColor: "#e7eafd", color: "#162E93" }}>
+                          <span
+                            key={pc.id}
+                            className="px-3 py-1 text-xs font-medium rounded-full"
+                            style={{ backgroundColor: "#e7eafd", color: "#162E93" }}
+                          >
                             {pc.category.name}
                           </span>
                         ))}
                       </div>
-                    )}
 
-                    <div className="text-2xl md:text-3xl font-bold mb-4 md:mb-6" style={{ color: "#162E93" }}>
-                      {selectedProduct.price ? `Rp ${selectedProduct.price.toLocaleString()}` : "Hubungi kami"}
+                      {/* Title */}
+                      <div>
+                        <h3 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900 leading-snug">
+                          {selectedProduct.name}
+                        </h3>
+                        <div className="mt-3 flex items-baseline gap-2.5">
+                          <span className="text-2xl sm:text-3xl font-bold" style={{ color: "#162E93" }}>
+                            {selectedProduct.price ? `Rp ${selectedProduct.price.toLocaleString("id-ID")}` : "Hubungi kami"}
+                          </span>
+                          {selectedProduct.price && modalQty > 1 && (
+                            <span className="text-xs font-medium text-gray-400">
+                              Total: Rp {(selectedProduct.price * modalQty).toLocaleString("id-ID")}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Florist Highlights */}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#f7f8fe] border border-[#e7eafd]">
+                          <Sparkles className="w-4 h-4 shrink-0 text-[#162E93]" />
+                          <span className="text-xs font-medium text-gray-700">Dirangkai Fresh</span>
+                        </div>
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#f7f8fe] border border-[#e7eafd]">
+                          <Heart className="w-4 h-4 shrink-0 text-[#162E93]" />
+                          <span className="text-xs font-medium text-gray-700">Bisa Custom Ucapan</span>
+                        </div>
+                      </div>
+
+                      {/* Description */}
+                      {selectedProduct.description && (
+                        <div className="pt-4 border-t border-gray-100 space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                            Deskripsi Produk
+                          </p>
+                          <div className="text-gray-600 leading-relaxed text-sm sm:text-[15px] whitespace-pre-line">
+                            {showFullDescription || selectedProduct.description.length <= 200
+                              ? selectedProduct.description
+                              : `${selectedProduct.description.substring(0, 200)}...`}
+                          </div>
+                          {selectedProduct.description.length > 200 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowFullDescription((prev) => !prev)}
+                              className="text-xs font-semibold hover:underline cursor-pointer"
+                              style={{ color: "#162E93" }}
+                            >
+                              {showFullDescription ? "Sembunyikan deskripsi" : "Lihat selengkapnya"}
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    {selectedProduct.description && (
-                      <div className="space-y-4">
-                        <div className="text-gray-700 leading-relaxed text-base md:text-lg whitespace-pre-line">
-                          {showFullDescription ? selectedProduct.description : selectedProduct.description.length > 150 ? selectedProduct.description.substring(0, 150) + "..." : selectedProduct.description}
+                    {/* Bottom Actions */}
+                    <div className="space-y-3 pt-5 border-t border-gray-100">
+                      {/* Quantity Selector */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                          Jumlah
+                        </span>
+                        <div className="inline-flex items-center rounded-xl border border-[#dce2fa] bg-[#f7f8fe] p-1">
+                          <button
+                            type="button"
+                            onClick={() => setModalQty((q) => Math.max(1, q - 1))}
+                            disabled={modalQty <= 1}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#162E93] hover:bg-white disabled:opacity-35 transition-colors cursor-pointer"
+                            aria-label="Kurangi jumlah"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="w-10 text-center text-sm font-bold text-gray-900">
+                            {modalQty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setModalQty((q) => q + 1)}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#162E93] hover:bg-white transition-colors cursor-pointer"
+                            aria-label="Tambah jumlah"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                        {selectedProduct.description.length > 150 && !showFullDescription && (
-                          <button onClick={() => setShowFullDescription(true)} className="font-medium hover:underline" style={{ color: "#162E93" }}>
-                            Lihat semua deskripsi
-                          </button>
-                        )}
-                        {showFullDescription && (
-                          <button onClick={() => setShowFullDescription(false)} className="text-gray-500 hover:text-gray-600 font-medium hover:underline">
-                            Sembunyikan deskripsi
-                          </button>
-                        )}
                       </div>
-                    )}
-                  </div>
 
-                  <div className="space-y-3 md:space-y-4 pt-4 md:pt-6 border-t border-gray-100">
-                    <a
-                      href={`https://wa.me/6285732286669?text=Halo%20Oursee,%20saya%20ingin%20memesan%20${encodeURIComponent(selectedProduct.name)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full bg-green-600 hover:bg-green-700 text-white py-3 md:py-4 px-6 md:px-8 rounded-xl font-semibold text-base md:text-lg transition-colors flex items-center justify-center gap-3 shadow-lg hover:shadow-xl"
-                    >
-                      Pesan via WhatsApp
-                    </a>
-                    <button onClick={closeModal} className="w-full py-3 px-6 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-medium">
-                      Tutup
-                    </button>
+                      <button
+                        type="button"
+                        onClick={(e) => addToCart(e, selectedProduct, modalQty)}
+                        className="w-full py-3.5 px-6 rounded-xl font-semibold text-sm sm:text-base text-white bg-[#162E93] hover:bg-[#102270] active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 shadow-md hover:shadow-lg cursor-pointer"
+                      >
+                        <ShoppingBag className="w-5 h-5" />
+                        Masukkan ke Keranjang
+                      </button>
+
+                      <a
+                        href={`https://wa.me/6285732286669?text=Halo%20Oursee,%20saya%20ingin%20memesan%20${encodeURIComponent(selectedProduct.name)}%20(Jumlah:%20${modalQty})`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-3 px-6 rounded-xl font-semibold text-sm text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 hover:border-emerald-600 transition-all flex items-center justify-center gap-2"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        Tanya / Pesan via WhatsApp
+                      </a>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

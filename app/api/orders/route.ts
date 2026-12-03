@@ -42,11 +42,19 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { customerId, userId, items, deliveryMethod, pickupDate, pickupTime, deliveryDate, deliveryTime, recipientName, recipientPhone, deliveryAddress, notes } = body;
+    const uniqueCode = Number(body.uniqueCode ?? 0);
+
+    if (!Number.isInteger(uniqueCode) || uniqueCode < 0 || uniqueCode > 999) {
+      return NextResponse.json(
+        { error: "Kode unik harus berupa angka antara 0 dan 999" },
+        { status: 400 },
+      );
+    }
 
     // Calculate total
     const itemsTotal = items.reduce((sum: number, item: any) => sum + item.price * item.quantity, 0);
     const addonsTotal = (body.addons?.greeting_card ? 5000 : 0) + (body.addons?.stick_card ? 5000 : 0);
-    const totalAmount = itemsTotal + addonsTotal;
+    const totalAmount = itemsTotal + addonsTotal + uniqueCode;
 
     // Generate order number: ORD-YYYYMM-###
     const now = new Date();
@@ -76,6 +84,7 @@ export async function POST(request: NextRequest) {
         customerId,
         userId,
         totalAmount,
+        uniqueCode,
         deliveryMethod,
         pickupDate: pickupDate ? new Date(pickupDate) : null,
         pickupTime,

@@ -41,6 +41,7 @@ export default function CreateOrderPage() {
   const [quantity, setQuantity] = useState(1);
   const [greetingCard, setGreetingCard] = useState(false);
   const [stickCard, setStickCard] = useState(false);
+  const [uniqueCode, setUniqueCode] = useState(0);
 
   useEffect(() => {
     fetchData();
@@ -153,15 +154,14 @@ export default function CreateOrderPage() {
 
       const notes = [addonsText, values.additionalNotes ? `Keterangan Tambahan: ${values.additionalNotes}` : ""].filter(Boolean).join("\n\n");
 
-      // Calculate totals
-      const itemsTotal = getTotalAmount();
-      const addOnsCost = getAddOnsCost(values.greetingCard, values.stickCard);
-      const totalAmount = itemsTotal + addOnsCost;
-
       const payload = {
         customerId,
         items: orderItems,
-        totalAmount: totalAmount,
+        uniqueCode,
+        addons: {
+          greeting_card: values.greetingCard,
+          stick_card: values.stickCard,
+        },
         deliveryMethod: values.deliveryMethod,
         pickupDate: values.pickupDate ? values.pickupDate.toDate() : null,
         pickupTime: values.pickupTime ? values.pickupTime.format("HH:mm") : null,
@@ -370,6 +370,33 @@ export default function CreateOrderPage() {
 
                 <div className="border-t border-slate-200 my-8"></div>
 
+                <div className="mb-10">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-2 h-8 bg-indigo-500 rounded-full"></div>
+                    <h3 className="text-lg font-bold text-slate-900">Kode Unik Pembayaran</h3>
+                  </div>
+
+                  <Form.Item
+                    label={<span className="font-medium text-slate-700">Kode unik (0-999)</span>}
+                    name="uniqueCode"
+                    initialValue={0}
+                    extra="Kode ini ditambahkan ke total pembayaran untuk memudahkan verifikasi transfer."
+                  >
+                    <InputNumber
+                      min={0}
+                      max={999}
+                      precision={0}
+                      value={uniqueCode}
+                      onChange={(value) => setUniqueCode(value || 0)}
+                      placeholder="Contoh: 123"
+                      size="large"
+                      className="w-full rounded-lg"
+                    />
+                  </Form.Item>
+                </div>
+
+                <div className="border-t border-slate-200 my-8"></div>
+
                 {/* Catatan */}
                 <div className="mb-8">
                   <div className="flex items-center gap-3 mb-6">
@@ -482,6 +509,10 @@ export default function CreateOrderPage() {
                       <p className="font-medium text-slate-700">+Rp 5.000</p>
                     </div>
                   )}
+                  <div className="flex items-center justify-between">
+                    <p className="text-slate-600">Kode Unik</p>
+                    <p className="font-medium text-slate-700">+Rp {uniqueCode.toLocaleString()}</p>
+                  </div>
                 </div>
 
                 <div className="border-t border-blue-200"></div>
@@ -489,7 +520,7 @@ export default function CreateOrderPage() {
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-slate-600">Total Harga</p>
                 </div>
-                <p className="text-3xl font-bold text-blue-600">Rp {(getTotalAmount() + getAddOnsCost(greetingCard, stickCard)).toLocaleString()}</p>
+                <p className="text-3xl font-bold text-blue-600">Rp {(getTotalAmount() + getAddOnsCost(greetingCard, stickCard) + uniqueCode).toLocaleString()}</p>
               </Space>
             </div>
           </Col>

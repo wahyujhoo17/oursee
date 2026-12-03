@@ -18,7 +18,9 @@ interface Order {
   recipientPhone?: string | null;
   notes?: string | null;
   status: string;
+  paymentStatus: string;
   totalAmount: number;
+  uniqueCode: number;
   deliveryMethod: string;
   pickupDate?: Date;
   deliveryDate?: Date;
@@ -113,6 +115,28 @@ export default function AdminOrdersPage() {
     }
   };
 
+  const handlePaymentStatusChange = async (
+    orderId: string,
+    paymentStatus: string,
+  ) => {
+    try {
+      const response = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentStatus }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to update payment status");
+      }
+
+      message.success("Status pembayaran diperbarui");
+      fetchOrders(pagination.current, pagination.pageSize);
+    } catch (error) {
+      message.error("Gagal memperbarui status pembayaran");
+    }
+  };
+
   const handleCancelOrder = (order: Order) => {
     Modal.confirm({
       title: "Cancel Order",
@@ -194,6 +218,29 @@ export default function AdminOrdersPage() {
       dataIndex: "totalAmount",
       key: "totalAmount",
       render: (amount) => `Rp ${amount.toLocaleString()}`,
+    },
+    {
+      title: "Kode Unik",
+      dataIndex: "uniqueCode",
+      key: "uniqueCode",
+      render: (uniqueCode) => String(uniqueCode || 0).padStart(3, "0"),
+    },
+    {
+      title: "Pembayaran",
+      dataIndex: "paymentStatus",
+      key: "paymentStatus",
+      render: (paymentStatus, record) => (
+        <Select
+          value={paymentStatus}
+          onChange={(value) => handlePaymentStatusChange(record.id, value)}
+          style={{ width: 150 }}
+          options={[
+            { label: "Menunggu", value: "PENDING" },
+            { label: "Lunas", value: "PAID" },
+            { label: "Dikembalikan", value: "REFUNDED" },
+          ]}
+        />
+      ),
     },
     {
       title: "Add-ons",
@@ -367,7 +414,17 @@ export default function AdminOrdersPage() {
               <Descriptions.Item label="Status">
                 <Tag color={statusColors[selectedOrder.status]}>{selectedOrder.status}</Tag>
               </Descriptions.Item>
+              <Descriptions.Item label="Status Pembayaran">
+                {selectedOrder.paymentStatus === "PAID"
+                  ? "Lunas"
+                  : selectedOrder.paymentStatus === "REFUNDED"
+                    ? "Dikembalikan"
+                    : "Menunggu Pembayaran"}
+              </Descriptions.Item>
               <Descriptions.Item label="Delivery Method">{selectedOrder.deliveryMethod}</Descriptions.Item>
+              <Descriptions.Item label="Kode Unik">
+                {String(selectedOrder.uniqueCode || 0).padStart(3, "0")}
+              </Descriptions.Item>
               <Descriptions.Item label="Total Amount" span={2}>
                 Rp {selectedOrder.totalAmount.toLocaleString()}
               </Descriptions.Item>
