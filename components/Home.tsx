@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import CartDrawer, { CartItem } from "@/components/CartDrawer";
@@ -38,6 +39,7 @@ interface Product {
 }
 
 export default function Home({ fadeIn }: HomeProps) {
+  const router = useRouter();
   const [currentPage, setCurrentPage] = useState(1);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -434,7 +436,7 @@ export default function Home({ fadeIn }: HomeProps) {
                     key={item.id}
                     className="relative cursor-pointer rounded-2xl overflow-hidden bg-white border border-gray-100 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 p-4"
                     style={{ borderColor: "#162E93" }}
-                    onClick={() => openModal(item)}
+                    onClick={() => router.push(`/all-products/${item.id}`)}
                   >
                     {isLoading && (
                       <div className="absolute inset-0 w-full h-72 bg-gray-100 animate-pulse flex items-center justify-center rounded-xl">

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "context-mode": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "context-mode@latest"
+      ]
+    }
+  }
+}
